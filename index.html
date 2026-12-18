@@ -549,20 +549,51 @@ function cycleLabel(cycle){
   const labels={monthly:msg('毎月','Monthly'),yearly:msg('毎年','Yearly'),weekly:msg('毎週','Weekly')};
   return labels[cycle]||cycle;
 }
-function openSubscription(id=null){
-  const s=id===null?null:data.subscriptions.find(x=>String(x.id)===String(id));
-  if(id!==null&&!s)return;
-  openModal(`<h3>${s?msg('サブスクを編集','Edit subscription'):msg('サブスクを追加','Add subscription')}</h3>
-  <form onsubmit="saveSubscription(event,${s?JSON.stringify(String(s.id)):'null'})">
-   <div class="field"><label>${msg('サービス名','Service name')}</label><input name="name" maxlength="50" required value="${s?esc(s.name):''}" placeholder="例：Apple Music"></div>
-   <div class="field"><label>${msg('料金','Price')}</label><input name="price" type="number" min="0" step="0.01" inputmode="decimal" required value="${s?esc(s.amount):''}" placeholder="例：1500"></div>
-   <div class="field"><label>${msg('通貨','Currency')}</label><select name="currency">${subscriptionCurrencies.map(c=>`<option value="${c}" ${(s?s.currency:'JPY')===c?'selected':''}>${currencyLabel(c)}</option>`).join('')}</select></div>
-   <div class="field"><label>${msg('支払い周期','Billing cycle')}</label><select name="cycle"><option value="monthly" ${(s?s.cycle:'monthly')==='monthly'?'selected':''}>${msg('毎月','Monthly')}</option><option value="yearly" ${(s?s.cycle:'')==='yearly'?'selected':''}>${msg('毎年','Yearly')}</option><option value="weekly" ${(s?s.cycle:'')==='weekly'?'selected':''}>${msg('毎週','Weekly')}</option></select></div>
-   <div class="field"><label>${msg('次回支払日','Next payment date')}</label><input name="nextDate" type="date" required value="${s?esc(s.nextDate):todayISO}"></div>
-   <div class="field"><label>${msg('メモ（任意）','Note (optional)')}</label><input name="note" maxlength="120" value="${s?esc(s.note||''):''}" placeholder="${msg('任意','Optional')}"></div>
-   <button class="primary full" type="submit">${s?msg('変更を保存','Save changes'):msg('登録する','Add subscription')}</button>
-   ${s?`<button class="ghost full" style="margin-top:8px;color:var(--red)" type="button" onclick="deleteSubscription(${JSON.stringify(String(s.id))})">${msg('このサブスクを削除','Delete subscription')}</button>`:''}
-  </form>`);
+function renderSubscriptions(){
+  let list=$('subscriptionList');
+  data.subscriptions=data.subscriptions||[];
+  $('subscriptionCount').textContent=data.subscriptions.length;
+
+  if(!data.subscriptions.length){
+    list.innerHTML=`<div class="empty">${msg('登録されたサブスクリプションはありません。','No subscriptions added.')}</div>`;
+    $('subscriptionMonthly').textContent='—';
+    $('subscriptionYearly').textContent='—';
+    return;
+  }
+
+  let totals = {}; 
+  let html='';
+  data.subscriptions.sort((a,b)=>new Date(a.nextDate)-new Date(b.nextDate)).forEach(s=>{
+    if(!totals[s.currency]) totals[s.currency] = {monthly:0, yearly:0};
+    let m=0, y=0;
+    if(s.cycle==='monthly'){ m=s.amount; y=s.amount*12; }
+    if(s.cycle==='yearly'){ m=s.amount/12; y=s.amount; }
+    if(s.cycle==='weekly'){ m=(s.amount*52)/12; y=s.amount*52; }
+    totals[s.currency].monthly += m;
+    totals[s.currency].yearly += y;
+
+    html+=`
+    <div class="listitem row subscription-card" onclick="openSubscription('${s.id}')" style="cursor:pointer">
+      <div>
+        <b>${esc(s.name)}</b>
+        <div class="note">
+          ${formatCurrency(s.amount, s.currency)} / ${cycleLabel(s.cycle)}
+          ${s.note ? ` <br><span class="muted">${esc(s.note)}</span>` : ''}
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div class="note" style="margin-bottom:4px">${msg('次回','Next')}: ${s.nextDate}</div>
+        <button class="secondary" style="font-size:11px;padding:4px 8px" onclick="event.stopPropagation(); markSubscriptionPaid('${s.id}')">${msg('支払済みにする','Mark as paid')}</button>
+      </div>
+    </div>`;
+  });
+  list.innerHTML=html;
+
+  // Render totals summary
+  let tHTMLMonthly = Object.keys(totals).map(k=>`<div class="currency-total">${formatCurrency(totals[k].monthly, k)}</div>`).join('');
+  let tHTMLYearly = Object.keys(totals).map(k=>`<div class="currency-total">${formatCurrency(totals[k].yearly, k)}</div>`).join('');
+  $('subscriptionMonthly').innerHTML = tHTMLMonthly || '—';
+  $('subscriptionYearly').innerHTML = tHTMLYearly || '—';
 }
 function saveSubscription(e,id){
   e.preventDefault();
