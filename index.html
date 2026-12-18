@@ -553,7 +553,7 @@ function openSubscription(id=null){
   const s=id===null?null:data.subscriptions.find(x=>String(x.id)===String(id));
   if(id!==null&&!s)return;
   openModal(`<h3>${s?msg('サブスクを編集','Edit subscription'):msg('サブスクを追加','Add subscription')}</h3>
-<form onsubmit="saveSubscription(event,${s?`'${esc(s.id)}'`:'null'})">
+  <form onsubmit="saveSubscription(event,${s?JSON.stringify(String(s.id)):'null'})">
    <div class="field"><label>${msg('サービス名','Service name')}</label><input name="name" maxlength="50" required value="${s?esc(s.name):''}" placeholder="例：Apple Music"></div>
    <div class="field"><label>${msg('料金','Price')}</label><input name="price" type="number" min="0" step="0.01" inputmode="decimal" required value="${s?esc(s.amount):''}" placeholder="例：1500"></div>
    <div class="field"><label>${msg('通貨','Currency')}</label><select name="currency">${subscriptionCurrencies.map(c=>`<option value="${c}" ${(s?s.currency:'JPY')===c?'selected':''}>${currencyLabel(c)}</option>`).join('')}</select></div>
@@ -561,7 +561,7 @@ function openSubscription(id=null){
    <div class="field"><label>${msg('次回支払日','Next payment date')}</label><input name="nextDate" type="date" required value="${s?esc(s.nextDate):todayISO}"></div>
    <div class="field"><label>${msg('メモ（任意）','Note (optional)')}</label><input name="note" maxlength="120" value="${s?esc(s.note||''):''}" placeholder="${msg('任意','Optional')}"></div>
    <button class="primary full" type="submit">${s?msg('変更を保存','Save changes'):msg('登録する','Add subscription')}</button>
- ${s?`<button class="ghost full" style="margin-top:8px;color:var(--red)" type="button" onclick="deleteSubscription('${esc(s.id)}')">${msg('このサブスクを削除','Delete subscription')}</button>`:''}
+   ${s?`<button class="ghost full" style="margin-top:8px;color:var(--red)" type="button" onclick="deleteSubscription(${JSON.stringify(String(s.id))})">${msg('このサブスクを削除','Delete subscription')}</button>`:''}
   </form>`);
 }
 function saveSubscription(e,id){
@@ -653,9 +653,9 @@ function renderSubscriptions(){
   $('subscriptionYearly').style.fontSize=yearlyText.length>17?'12px':'17px';
   list.innerHTML=items.map(s=>`<div class="listitem subscription-card">
     <div class="row"><b>${esc(s.name)}</b><b>${formatCurrency(s.amount,s.currency)}</b></div>
-　　<button class="ghost event-delete" onclick="openSubscription('${esc(s.id)}')">${msg('編集','Edit')}</button>
+    <div class="row" style="margin-top:6px"><span class="note">${cycleLabel(s.cycle)} · ${msg('次回支払日','Next payment')}: ${esc(s.nextDate)}</span><button class="ghost event-delete" onclick="openSubscription(${JSON.stringify(String(s.id))})">${msg('編集','Edit')}</button></div>
     ${s.note?`<div class="note">${esc(s.note)}</div>`:''}
-   <button class="secondary full" style="margin-top:8px" onclick="markSubscriptionPaid('${esc(s.id)}')">${msg('支払済みにする','Mark as paid')}</button>
+    <button class="secondary full" style="margin-top:8px" onclick="markSubscriptionPaid(${JSON.stringify(String(s.id))})">${msg('支払済みにする','Mark as paid')}</button>
   </div>`).join('')||`<div class="empty">${msg('サブスクはまだ登録されていません。','No subscriptions have been added yet.')}</div>`;
 }
 
@@ -841,20 +841,10 @@ function renderDayEvents(){
    <div class="note">${actual===null||actual===undefined?msg('受取額の入力待ち','Amount pending'):money(actual)}</div>
   </div>`;
  }
-subscriptionsDueOn(selected).forEach(s=>{
-  const sid=String(s.id);
-  html+=`<div class="event subscription-card">
-    <div class="event-actions">
-      <b>↻ ${esc(s.name)}</b>
-      <b>${formatCurrency(s.amount,s.currency)}</b>
-    </div>
-    <div class="note">${msg('サブスク支払日','Subscription payment')} · ${cycleLabel(s.cycle)}</div>
-    <div class="row" style="margin-top:8px">
-      <button class="secondary" onclick="markSubscriptionPaid('${esc(sid)}')">${msg('支払済みにする','Mark as paid')}</button>
-      <button class="ghost event-delete" onclick="openSubscription('${esc(sid)}')">${msg('編集','Edit')}</button>
-    </div>
-  </div>`;
-});
+ subscriptionsDueOn(selected).forEach(s=>{const sid=JSON.stringify(String(s.id));html+=`<div class="event subscription-card"><div class="event-actions"><b>↻ ${esc(s.name)}</b><b>${formatCurrency(s.amount,s.currency)}</b></div><div class="note">${msg('サブスク支払日','Subscription payment')} · ${cycleLabel(s.cycle)}</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="markSubscriptionPaid(${sid})">${msg('支払済みにする','Mark as paid')}</button><button class="ghost event-delete" onclick="openSubscription(${sid})">${msg('編集','Edit')}</button></div></div>`});
+ ev.forEach(x=>{let c=colorFor(x);html+=`<div class="event"><div class="event-actions"><span class="event-title" style="background:${c[0]};color:${c[1]}">${x.allDay?'📌':'🗓️'} ${esc(x.title)}</span><button class="ghost event-delete" onclick="deleteEvent(${x.id})">${msg('削除','Delete')}</button></div><div class="note">${x.allDay?msg('時間帯の設定なし','No time set'):esc((x.start||'')+' – '+(x.end||''))}${x.note?' · '+esc(x.note):''}</div></div>`});
+ $('dayEvents').innerHTML=html||`<div class="empty">${msg('まだ予定がありません','No events yet')}</div>`;
+}
 
 /* Health */
 function openSteps(){
